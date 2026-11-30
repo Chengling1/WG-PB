@@ -1,0 +1,43 @@
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist/
+
+# Generated features, graphs, predictions and training outputs
+/data/
+/output/
+/outputs/
+/runs/
+/doc_work/
+/tmp/
+/uploads/
+*.npz
+*.pt
+*.pth
+*.ckpt
+*.log
+
+# Model download caches
+.cache/
+.huggingface/
+
+# Editor / OS files and local secrets
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+
+# Raw_data/*.txt, source files and documentation remain uploadable.
