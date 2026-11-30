@@ -1,48 +1,48 @@
-# AWGAN 残基图数据增强与预测
+# AWGAN Residue Graph Augmentation and Prediction
 
-本项目以 `AWGAN2.1.py` 为数据增强入口，将蛋白质残基特征构造成图，对少数类节点进行增强，再使用图神经网络训练和预测。本文对应仓库中的四个脚本，不包含其他历史版本或 Web 服务。
+This project uses `AWGAN2.1.py` to augment minority-class nodes in protein residue graphs, followed by graph neural network training and prediction. This README covers the four scripts listed below.
 
-## 文件说明
+## Project Files
 
-| 文件 | 功能 |
+| File | Purpose |
 | --- | --- |
-| `extract_seq_feat2.py` | 提取并拼接 ESM2 和 ProtT5 的逐残基特征，保存为 `.npz` |
-| `feat.aling0.7_3.py` | 使用混合距离构建 KNN 残基图，默认 `k=3` |
-| `AWGAN2.1.py` | 训练少数类概率预测器、过滤噪声、训练 AWGAN 并生成增强图 |
-| `predict1.py` | 训练图模型、在验证集上选择阈值，并在独立测试集上评估和导出预测 |
-| `Raw_data/` | 原始蛋白质序列及逐残基标签 |
-| `requirements.txt` | 上述四个脚本的第三方依赖 |
-| `.gitignore` | 忽略本地缓存、模型权重和生成结果 |
+| `extract_seq_feat2.py` | Extract and concatenate per-residue ESM2 and ProtT5 features, saved as `.npz` files |
+| `feat.aling0.7_3.py` | Build KNN residue graphs using a hybrid distance, with `k=3` by default |
+| `AWGAN2.1.py` | Train a minority-class probability predictor, filter noise, train AWGAN, and save augmented graphs |
+| `predict1.py` | Train the graph model, select a threshold on the validation set, and evaluate and export predictions on an independent test set |
+| `Raw_data/` | Protein sequences and per-residue labels |
+| `requirements.txt` | Third-party dependencies for the four scripts |
+| `.gitignore` | Exclude local caches, model weights, and generated outputs |
 
-运行顺序：原始序列 → 特征提取 → 构图 → 训练集 AWGAN 增强 → 图模型训练与测试。测试集只进行特征提取和构图。
+Workflow: raw sequences → feature extraction → graph construction → AWGAN augmentation of training graphs → graph model training and evaluation. Test data undergo feature extraction and graph construction only.
 
-## 环境与安装
+## Environment and Installation
 
-在独立的 Python 环境中安装依赖：
+Install the dependencies in a separate Python environment:
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-`requirements.txt` 根据脚本实际导入列出依赖，尚未锁定经过完整训练验证的版本。复现实验时应记录 Python、各依赖、PyTorch 与 CUDA 的实际版本。
+`requirements.txt` lists dependencies based on the scripts' imports. Package versions have not been locked or validated through a complete training run. To reproduce an experiment, record the actual Python, package, PyTorch, and CUDA versions used.
 
-- 特征提取脚本要求 CUDA 可用；请为运行机器安装适配的 CUDA 版 PyTorch。
-- `AWGAN2.1.py` 自动选择可用的 CUDA，否则使用 CPU。
-- `predict1.py` 默认使用 CPU，可通过环境变量 `PREDICT_DEVICE` 选择 `cuda` 或 `auto`。
-- 特征提取首次运行需要下载 `esm2_t36_3B_UR50D` 和 `Rostlab/prot_t5_xl_uniref50`。预留模型缓存、特征文件所需的磁盘空间及运行内存、显存。
-- 本流程使用 PyTorch 实现图计算，不需要额外安装 `torch-geometric`。
+- Feature extraction requires CUDA. Install a CUDA-enabled PyTorch build suitable for your machine.
+- `AWGAN2.1.py` uses CUDA when available and otherwise uses the CPU.
+- `predict1.py` uses the CPU by default. Set the `PREDICT_DEVICE` environment variable to `cuda` or `auto` to select another device.
+- The first feature extraction run downloads `esm2_t36_3B_UR50D` and `Rostlab/prot_t5_xl_uniref50`. Allow sufficient disk space for model caches and features, as well as sufficient RAM and GPU memory.
+- Graph operations are implemented in PyTorch; `torch-geometric` is not required.
 
-检查 CUDA：
+Check CUDA availability:
 
 ```bash
 python -c "import torch; print(torch.__version__); print(torch.cuda.is_available())"
 ```
 
-## 数据格式
+## Data Format
 
-特征提取支持每条记录 **3 行或 4 行**，按以 `>` 开头的记录头识别边界，也支持同一文件中混合这两种记录。忽略空行，序列转为大写；每条序列应写在一行中。
+Feature extraction accepts **three-line or four-line records**. Record boundaries are identified by headers beginning with `>`, so both formats may appear in the same file. Blank lines are ignored, and sequences are converted to uppercase. Each sequence must occupy a single line.
 
-三行示例：
+Three-line example:
 
 ```text
 >example_A
@@ -50,7 +50,7 @@ ACDEFG
 001010
 ```
 
-四行示例：
+Four-line example:
 
 ```text
 >example_A
@@ -59,87 +59,87 @@ ACDEFG
 000010
 ```
 
-特征提取只读取编号和序列，不使用标签，也不在这一步判断两行标签各自的含义。每条记录必须包含编号、序列及 1 或 2 行标签；空文件、缺少记录头或记录行数错误会报错。
+Feature extraction reads only the identifier and sequence. It does not use the labels or interpret the meaning of the two label lines. Each record must contain an identifier, a sequence, and one or two label lines. Empty files, missing headers, and invalid record lengths raise errors.
 
-**下游标签格式不同：** `AWGAN2.1.py` 和 `predict1.py` 的标签读取器仍要求三行格式，即编号、序列、单行二分类标签。标签长度应等于序列长度，编号应与对应图文件一致。如果原始数据是四行，需要根据实验定义选择其中一行标签，另存为三行标签文件；特征提取仍可直接使用原四行文件。
+**Downstream label format:** The label readers in `AWGAN2.1.py` and `predict1.py` require three-line records: an identifier, a sequence, and one line of binary labels. Label length must match sequence length, and identifiers must match the corresponding graphs. For four-line source data, select the label line appropriate to the experiment and save a separate three-line label file. Feature extraction can still use the original four-line file.
 
-例如，`PDNA-543-train.txt` 和 `PDNA-224-test.txt` 为三行记录，可直接用于下述流程。上传数据时，请同时说明数据来源、划分及标签含义。
+For example, `PDNA-543-train.txt` and `PDNA-224-test.txt` contain three-line records and can be used directly in the workflow below. Document the data source, dataset splits, and label definitions when sharing data.
 
-## 运行示例
+## Usage Example
 
-以下以 `PDNA-543-train.txt` 为训练集、`PDNA-224-test.txt` 为测试集，使用 ESM2 + ProtT5 拼接特征示范。所有命令均在项目根目录执行。目录名称用于区分实验配置，不代表模型会自动切换特征类型。
+The following example uses `PDNA-543-train.txt` for training, `PDNA-224-test.txt` for testing, and concatenated ESM2 + ProtT5 features. Run all commands from the project root. Directory names distinguish experiment configurations; they do not automatically select a feature type.
 
-脚本中仍有本机绝对路径。请按下面的配置和参数指定路径，再运行；直接依次运行四个脚本的默认配置不能保证目录衔接。
+Some scripts contain machine-specific absolute paths. Configure the paths and arguments below before running the workflow. The four scripts' default directories are not guaranteed to connect correctly when run in sequence.
 
-### 1. 提取训练集和测试集特征
+### 1. Extract Training and Test Features
 
-在 `extract_seq_feat2.py` 顶部的 `CONFIG` 中设置：
+Set these entries in `CONFIG` at the top of `extract_seq_feat2.py`:
 
 ```python
 "input_file": "Raw_data/PDNA-543-train.txt",
 "output_dir": "data/feature/seq543_concat_esm2_prott5",
 ```
 
-运行：
+Run:
 
 ```bash
 python extract_seq_feat2.py
 ```
 
-然后将同一配置中的这两个值改为：
+Then change the same two entries to:
 
 ```python
 "input_file": "Raw_data/PDNA-224-test.txt",
 "output_dir": "data/feature/seq224_concat_esm2_prott5",
 ```
 
-再次执行 `python extract_seq_feat2.py`。训练集与测试集必须使用相同的模型、表示层及特征拼接方式。脚本目前通过 `CONFIG` 配置输入输出，没有对应的命令行选项。
+Run `python extract_seq_feat2.py` again. Training and test features must use the same models, representation layers, and concatenation method. Input and output paths are configured through `CONFIG`; the script does not provide corresponding command-line arguments.
 
-### 2. 分别构建训练图和测试图
+### 2. Build Training and Test Graphs
 
 ```bash
 python feat.aling0.7_3.py --feature-dir data/feature/seq543_concat_esm2_prott5 --output-dir data/graph/seq543_concat_knn3_mix07 --k 3
 python feat.aling0.7_3.py --feature-dir data/feature/seq224_concat_esm2_prott5 --output-dir data/graph/seq224_concat_knn3_mix07 --k 3
 ```
 
-该脚本使用 `0.7 × 余弦距离 + 0.3 × 欧氏距离` 选择邻居，建立双向边，原始边权为 1；当前代码没有添加序列相邻边。文件名中的 `0.7` 是混合距离系数，不是相似度筛选阈值。
+Neighbors are selected using `0.7 × cosine distance + 0.3 × Euclidean distance`. The script creates bidirectional edges with an initial weight of 1. The current implementation does not add edges between consecutive sequence residues. The `0.7` in the script filename is a distance mixing coefficient, not a similarity threshold.
 
-### 3. 使用 AWGAN2.1 增强训练图
+### 3. Augment Training Graphs with AWGAN2.1
 
 ```bash
 python AWGAN2.1.py --graph-dir data/graph/seq543_concat_knn3_mix07 --label-file Raw_data/PDNA-543-train.txt --output-dir data/graph_aug/seq543_concat_awgan21_knn3_ratio1_1 --target-majority-per-minority 1 --k 3 --seed 42
 ```
 
-显式指定路径会覆盖 `AWGAN2.1.py` 中的本机默认路径。增强步骤先训练少数类概率预测器，再结合 Local Outlier Factor 和 One-Class SVM 过滤少数类噪声，并训练生成器。生成节点与原节点之间按混合距离连接，新增边权使用分类器给出的少数类概率。
+Explicit path arguments override the machine-specific defaults in `AWGAN2.1.py`. The augmentation stage trains a minority-class probability predictor, combines Local Outlier Factor and One-Class SVM to filter minority-class noise, and trains the generator. Generated nodes connect to original nodes according to the hybrid distance. New edge weights use the minority-class probabilities returned by the classifier.
 
-主要参数及代码默认值：
+Main arguments and their defaults:
 
-| 参数 | 默认值 | 含义 |
+| Argument | Default | Description |
 | --- | --- | --- |
-| `--graph-dir` | 代码中的 `DEFAULT_GRAPH_DIR` | 输入训练图目录 |
-| `--label-file` | 代码中的 `DEFAULT_LABEL_FILE` | 三行格式的训练标签文件 |
-| `--output-dir` | 代码中的 `DEFAULT_OUTPUT_DIR` | 增强图输出目录 |
-| `--minority-label` | `1` | 少数类标签 |
-| `--majority-label` | `0` | 多数类标签 |
-| `--target-majority-per-minority` | `1` | 目标多数类 / 少数类比例；设为 1 表示目标 1:1 |
-| `--k` | `3` | 每个生成节点连接的原节点数量，受原节点总数限制 |
-| `--latent-dim` | `16` | 生成器噪声维度 |
-| `--gan-epochs` | `100` | AWGAN 训练轮数 |
-| `--classifier-epochs` | `50` | 少数类概率预测器的训练轮数上限，可提前停止 |
-| `--batch-size` | `256` | 训练和生成使用的批大小 |
-| `--seed` | `42` | 随机种子 |
+| `--graph-dir` | `DEFAULT_GRAPH_DIR` in the source | Input training graph directory |
+| `--label-file` | `DEFAULT_LABEL_FILE` in the source | Training labels in three-line format |
+| `--output-dir` | `DEFAULT_OUTPUT_DIR` in the source | Output directory for augmented graphs |
+| `--minority-label` | `1` | Minority-class label |
+| `--majority-label` | `0` | Majority-class label |
+| `--target-majority-per-minority` | `1` | Target majority-to-minority ratio; 1 specifies a target of 1:1 |
+| `--k` | `3` | Number of original neighbors per generated node, limited by the number of original nodes |
+| `--latent-dim` | `16` | Generator noise dimension |
+| `--gan-epochs` | `100` | Number of AWGAN training epochs |
+| `--classifier-epochs` | `50` | Maximum predictor training epochs; early stopping may apply |
+| `--batch-size` | `256` | Batch size used during training and generation |
+| `--seed` | `42` | Random seed |
 
-比例按每张图单独计算；程序只增加少数类节点，已达到目标的图不会删除节点，因此不保证所有图都恰好达到该比例。类别参数应与数据的实际二分类标签保持一致，比例参数应为正整数。
+The target ratio is computed separately for each graph. The program only adds minority-class nodes and does not remove nodes from graphs that already meet the target, so the final ratio may differ from the target. Class arguments must match the binary labels in the data, and the ratio argument must be a positive integer.
 
-可查看完整参数：
+Display all arguments:
 
 ```bash
 python AWGAN2.1.py --help
 ```
 
-### 4. 训练并评估图模型
+### 4. Train and Evaluate the Graph Model
 
-在 `predict1.py` 顶部设置：
+Set these constants at the top of `predict1.py`:
 
 ```python
 TRAIN_GRAPH_DIR = "data/graph_aug/seq543_concat_awgan21_knn3_ratio1_1"
@@ -148,42 +148,41 @@ TEST_LABEL_FILE = "Raw_data/PDNA-224-test.txt"
 OUTPUT_DIR = "data/predict"
 ```
 
-保留其后根据 `OUTPUT_DIR` 构造输出文件路径的代码，然后运行：
+Keep the subsequent code that constructs output file paths from `OUTPUT_DIR`, then run:
 
 ```bash
 python predict1.py
 ```
 
-如需在 PowerShell 中指定 GPU：
+To select the GPU in PowerShell:
 
 ```powershell
 $env:PREDICT_DEVICE = "cuda"
 python predict1.py
 ```
 
-该脚本包含训练过程，并不是只加载现成权重的推理入口。它按蛋白质划分训练集和验证集，使用默认种子 `42、43、44` 分别训练，通过验证集 MCC 选择模型及阈值，再评估独立测试集。日志中部分数据集名称为固定文本，请以实际配置路径为准。
+This script includes model training. It splits proteins into training and validation sets, trains with the default seeds `42`, `43`, and `44`, selects the model and threshold using validation MCC, and evaluates the independent test set. Some dataset names in the logs are fixed text; use the configured input paths to identify the actual datasets.
 
-本流程按当前实现先增强训练数据，再由预测脚本划分训练与验证蛋白质；如需严格独立的验证评估，应在数据增强之前完成划分，仅使用训练部分拟合增强器。
+In the current implementation, training data are augmented before the prediction script splits proteins into training and validation sets. For a strictly independent validation evaluation, split the data before augmentation and fit the augmentation models only on the training portion.
 
-## 输出文件
+## Outputs
 
-- 特征 `.npz`：包含 `pdb_id`、`chain`、`seq`、`seq_feat`。
-- 原始图 `.npz`：包含残基特征、`edge_index`、`edge_weight` 等字段。
-- 增强图 `.npz`：额外包含 `y`、`generated_mask`、`new_node_minority_prob` 等字段。生成的是特征节点，不是新生成的氨基酸序列；`seq` 仍对应原始残基。
-- 预测目录：输出各随机种子的模型、全局最佳模型、种子运行记录和逐残基预测 CSV。保留的文件名中可能包含 `copy` 或 `seq129`，这些名称不改变实际输入数据。
+- Feature `.npz` files contain `pdb_id`, `chain`, `seq`, and `seq_feat`.
+- Original graph `.npz` files contain residue features, `edge_index`, `edge_weight`, and related fields.
+- Augmented graph `.npz` files additionally contain `y`, `generated_mask`, `new_node_minority_prob`, and related fields. Generated nodes are feature vectors, not newly generated amino acid sequences; `seq` still describes the original residues.
+- The prediction directory contains models for individual seeds, the best model across seeds, seed run records, and per-residue prediction CSV files. Some output filenames retain `copy` or `seq129`; these names do not determine which data are processed.
 
-## 上传 GitHub
+## Parser Checks
 
-建议上传四个主脚本、`tests/`、本 README、`requirements.txt`、`.gitignore`，以及允许分发的 `Raw_data/` 数据或其获取说明。实验结论如依赖特定模型或预计算特征，应另附下载方式和配置说明。
-
-`.gitignore` 默认忽略 `data/` 中的生成文件、模型权重、缓存和日志，保留 `Raw_data/*.txt`。它不会自动取消已被 Git 跟踪的文件，也不会在 GitHub 网页手工上传时筛选文件。
-
-## 解析器检查
-
-安装依赖后可运行：
+After installing the dependencies, run:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-这些检查覆盖三行、四行、混合记录、空行与 BOM、错误记录，以及原 `parse_four_line_format` 函数入口的兼容性；不下载模型或启动训练。
+These checks cover three-line, four-line, and mixed records; blank lines and a byte order mark (BOM); malformed records; and compatibility with the original `parse_four_line_format` entry point. They do not download models or start training.
+
+## Contact
+
+Ling Cheng  
+Email: [3193429440@qq.com]
