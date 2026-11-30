@@ -1,0 +1,10 @@
+# Dependencies for AWGAN2.1.py, extract_seq_feat2.py, feat.aling0.7_3.py and predict1.py.
+# Install a CUDA-enabled PyTorch build for feature extraction.
+# Versions are not locked: this is a dependency list, not a verified environment lock.
+numpy
+torch
+scikit-learn
+fair-esm
+transformers
+sentencepiece
+protobuf
